@@ -34,7 +34,7 @@ export default function ForgotPassword({ login, onBack }) {
       {message && <p className="text-xs font-semibold text-emerald-700">{message}</p>}
       {!done && (
         <>
-          <input className={input} type="email" required placeholder="Your work email" value={email} disabled={sent} onChange={(e) => setEmail(e.target.value)} />
+          <input className={input} required placeholder="Your email or username" value={email} disabled={sent} onChange={(e) => setEmail(e.target.value)} />
           {sent && <input className={input} required inputMode="numeric" placeholder="6-digit code from the email" value={code} onChange={(e) => setCode(e.target.value)} />}
           {sent && <input className={input} type="password" required minLength={8} autoComplete="new-password" placeholder="New password (8 characters or more)" value={password} onChange={(e) => setPassword(e.target.value)} />}
           {error && <p className="text-xs font-semibold text-red-600">{error}</p>}

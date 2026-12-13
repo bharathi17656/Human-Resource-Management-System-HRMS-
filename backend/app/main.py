@@ -125,6 +125,9 @@ def _fetch_mail_every_5_minutes(stop: threading.Event):
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     migrate_payroll_columns(engine)
+    with engine.begin() as conn:
+        if "username" not in [r[1] for r in conn.execute(text("PRAGMA table_info(sys_user)")).fetchall()]:
+            conn.execute(text("ALTER TABLE sys_user ADD COLUMN username VARCHAR(60)"))
     with engine.connect() as conn:
         cols = [r[1] for r in conn.execute(text("PRAGMA table_info(hr_employee)")).fetchall()]
         for cname, ctype in [
@@ -378,10 +381,13 @@ LOCK_AFTER, LOCK_SECONDS = 5, 900
 @app.post("/api/v1/auth/login")
 def login(req: LoginRequest, db: Session = Depends(get_db)):
     email = req.email.lower().strip()
+    # Count wrong tries per account, whichever of its names was typed.
+    email = (find_account(db, email) or {}).get("email", email)
     recent = [t for t in _failed_logins.get(email, []) if time.time() - t < LOCK_SECONDS]
     if len(recent) >= LOCK_AFTER:
         raise HTTPException(429, "Too many wrong passwords. Try again in 15 minutes.")
     base = find_account(db, email)
+    email = base["email"] if base else email
     credential = db.get(UserCredential, email)
     if not base or not credential or not verify_password(req.password, credential.password_hash):
         _failed_logins[email] = recent + [time.time()]
@@ -440,7 +446,7 @@ def set_password(req: SetPassword, current_user: dict = Depends(get_current_user
     if account["role_key"] == "system_admin" and current_user["role_key"] != "system_admin":
         raise HTTPException(403, "Only a system administrator can set this password")
     _check_length(req.password)
-    save_password(db, req.email, req.password)
+    save_password(db, account["email"], req.password)
     log_audit(db, current_user, "SET_PASSWORD", "auth", new_val=account["email"])
     return {"ok": True}
 
@@ -1583,12 +1589,46 @@ def _may_manage_users(current_user: dict, payload: dict):
         raise HTTPException(403, "Only a system administrator can grant that role")
 
 
+def _login_fields(db: Session, payload: dict, user: Optional[SysUser]) -> dict:
+    """Checks a new name, username and email; returns the ones to store."""
+    fields = {}
+    if "name" in payload:
+        fields["name"] = str(payload["name"] or "").strip()
+        if not fields["name"]:
+            raise HTTPException(400, "Enter a name")
+    others = [u for u in db.query(SysUser).all() if not user or u.id != user.id]
+    taken = {v.lower() for u in others for v in (u.email, u.username) if v} | set(PERSONA_DIRECTORY)
+    if "email" in payload:
+        email = str(payload["email"] or "").strip().lower()
+        if not user or email != user.email.lower():
+            if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+                raise HTTPException(400, "Enter a valid email address")
+            if user and user.email.lower() in PERSONA_DIRECTORY:
+                raise HTTPException(400, "This is a built-in sample account: its email cannot change. Create a new user instead.")
+            if email in taken:
+                raise HTTPException(400, "Another account already uses that email")
+            fields["email"] = email
+    if "username" in payload:
+        username = str(payload["username"] or "").strip().lower()
+        if not username:
+            fields["username"] = None
+        elif not user or username != (user.username or "").lower():
+            if not re.fullmatch(r"[a-z0-9._-]{3,40}", username):
+                raise HTTPException(400, "A username is 3 to 40 letters, numbers, dots, dashes or underscores")
+            if username in taken:
+                raise HTTPException(400, "That username is taken")
+            fields["username"] = username
+    return fields
+
+
 @app.post("/api/v1/users")
 def create_user(payload: dict, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     _may_manage_users(current_user, payload)
+    fields = _login_fields(db, {"username": "", **payload}, None)
+    if "name" not in fields or "email" not in fields:
+        raise HTTPException(400, "Name and email are required")
     u = SysUser(
-        name=payload["name"],
-        email=payload["email"],
+        **fields,
         role=payload.get("role", "User"),
         company_name=payload.get("company_name", "Nexus Tech India Pvt Ltd"),
         self_attendance_edit=bool(payload.get("self_attendance_edit", True)),
@@ -1606,6 +1646,15 @@ def update_user(user_id: int, payload: dict, current_user: dict = Depends(get_cu
     u = db.query(SysUser).filter(SysUser.id == user_id).first()
     if not u:
         raise HTTPException(404, "User not found")
+    if current_user["role_key"] != "system_admin" and "sys" in (u.role or "").lower():
+        raise HTTPException(403, "Only a system administrator can change this account")
+    fields = _login_fields(db, payload, u)
+    if "email" in fields:
+        # The password moves with the account; anyone signed in under the old email is signed out.
+        db.query(UserCredential).filter(UserCredential.email == fields["email"]).delete()
+        db.query(UserCredential).filter(UserCredential.email == u.email.lower()).update({"email": fields["email"]})
+    for k, v in fields.items():
+        setattr(u, k, v)
     for k in ("role", "self_attendance_edit", "portal_access", "active", "company_name"):
         if k in payload:
             setattr(u, k, payload[k])

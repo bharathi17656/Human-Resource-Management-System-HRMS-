@@ -677,7 +677,7 @@ export default function OdooWebsitePortal({ jobs = [], onLoginSuccess }) {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            {forgot ? <ForgotPassword login={email.includes('@') ? email : ''} onBack={() => setForgot(false)} /> : (
+            {forgot ? <ForgotPassword login={email} onBack={() => setForgot(false)} /> : (
             <form onSubmit={handleLogin} className="p-6 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[#3B4D5F] mb-1">Work email or login ID</label>

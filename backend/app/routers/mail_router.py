@@ -198,7 +198,9 @@ def forgot_password(req: ForgotPassword, tasks: BackgroundTasks, db: Session = D
         raise HTTPException(400, "Password reset by email is not set up yet. Ask your administrator.")
     # The answer is the same whether or not the account exists, so logins cannot be probed.
     answer = {"message": "If that account has an email address, a reset code is on its way."}
-    if "@" not in login or not find_account(db, login):
+    account = find_account(db, login)
+    login = account["email"] if account else login
+    if not account or "@" not in login:
         return answer
     row = db.get(PasswordReset, login)
     if row and time.time() - row.sent_at < RESEND_SECONDS:
@@ -222,8 +224,9 @@ def reset_password(req: ResetPassword, db: Session = Depends(get_db)):
     login = req.login.lower().strip()
     if len(req.new_password) < MIN_LENGTH:
         raise HTTPException(400, f"Use at least {MIN_LENGTH} characters")
-    row = db.get(PasswordReset, login)
     account = find_account(db, login)
+    login = account["email"] if account else login
+    row = db.get(PasswordReset, login)
     expired = not row or not account or row.tries >= CODE_TRIES or time.time() - row.sent_at > CODE_MINUTES * 60
     if not expired and not verify_password(req.code.strip(), row.code_hash):
         row.tries += 1

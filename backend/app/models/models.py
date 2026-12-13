@@ -361,6 +361,7 @@ class SysUser(Base):
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(120), nullable=False)
     email = Column(String(120), unique=True, nullable=False)
+    username = Column(String(60), nullable=True)  # optional second way to sign in
     role = Column(String(30), default="User")  # User, Administrator
     company_name = Column(String(120), default="Nexus Tech India Pvt Ltd")
     self_attendance_edit = Column(Boolean, default=True)

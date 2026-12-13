@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.models.models import HrEmployee, SysUser, UserCredential
@@ -52,13 +53,17 @@ def find_account(db: Session, email: str) -> Optional[dict]:
     from app.services.rbac import PERSONA_DIRECTORY, ROLE_LABELS
 
     email = email.lower().strip()
-    sys_u = db.query(SysUser).filter(SysUser.email.ilike(email)).first()
+    sys_u = db.query(SysUser).filter(or_(func.lower(SysUser.email) == email, func.lower(SysUser.username) == email)).first()
     if sys_u and sys_u.active is False:
         return None
     if email in PERSONA_DIRECTORY:
         return {**PERSONA_DIRECTORY[email], "email": email}
-    if not sys_u or sys_u.email.lower() != email:
+    if not sys_u:
         return None
+    # A username stands for the account's email: passwords and sessions are kept under the email.
+    email = sys_u.email.lower()
+    if email in PERSONA_DIRECTORY:
+        return {**PERSONA_DIRECTORY[email], "email": email}
     role = (sys_u.role or "").lower()
     key = "system_admin" if "sys" in role else "hr_admin" if "admin" in role else "manager" if "manager" in role else "employee"
     emp = db.query(HrEmployee).filter(HrEmployee.work_email.ilike(email)).first()

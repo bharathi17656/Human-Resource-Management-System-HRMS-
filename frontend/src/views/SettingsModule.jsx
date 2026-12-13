@@ -197,6 +197,29 @@ export default function SettingsModule({ user, data, refresh, notify }) {
                   </div>
                   <button onClick={() => setSelectedUser(null)} className="o_btn_secondary px-3 py-1.5 text-xs">← Back to Users</button>
                 </div>
+                <form
+                  key={selectedUser.id}
+                  className="grid md:grid-cols-4 gap-3 items-end text-sm"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    try {
+                      const u = await api.updateUser(selectedUser.id, Object.fromEntries(new FormData(e.currentTarget)));
+                      setSelectedUser(u);
+                      notify('User saved');
+                      refresh();
+                    } catch (err) {
+                      notify(err.message);
+                    }
+                  }}
+                >
+                  {[['name', 'Name', true], ['username', 'Username', false], ['email', 'Email', true]].map(([field, label, required]) => (
+                    <label key={field} className="block text-xs font-semibold text-gray-600">
+                      {label}
+                      <input name={field} required={required} defaultValue={selectedUser[field] || ''} className="mt-1 w-full border border-slate-300 rounded px-3 py-2 text-sm bg-white text-gray-900" />
+                    </label>
+                  ))}
+                  <button type="submit" className="o_btn_primary">Save</button>
+                </form>
                 <div className="grid md:grid-cols-2 gap-6 text-sm">
                   <div className="space-y-3">
                     <h4 className="font-bold text-xs uppercase text-gray-500 border-b pb-1">Roles &amp; Companies</h4>
