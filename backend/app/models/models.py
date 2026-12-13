@@ -344,6 +344,18 @@ class PasswordReset(Base):
     tries = Column(Integer, default=0)
 
 
+class EmailLog(Base):
+    __tablename__ = "email_log"
+    id = Column(Integer, primary_key=True)
+    event = Column(String(40), default="")
+    company_id = Column(Integer, nullable=True)
+    recipient = Column(String(200), default="")
+    subject = Column(String(250), default="")
+    status = Column(String(10), default="queued")  # queued | sent | failed
+    error = Column(String(250), default="")
+    created = Column(String(30), default="")
+
+
 class SysUser(Base):
     __tablename__ = "sys_user"
     id = Column(Integer, primary_key=True, index=True)

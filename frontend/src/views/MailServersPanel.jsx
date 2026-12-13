@@ -9,6 +9,8 @@ const button = 'px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semi
 export default function MailServersPanel({ companies, notify }) {
   const [servers, setServers] = useState([]);
   const [mails, setMails] = useState([]);
+  const [events, setEvents] = useState([]);
+  const [sent, setSent] = useState([]);
   const [form, setForm] = useState(null);
   const [error, setError] = useState('');
 
@@ -16,6 +18,8 @@ export default function MailServersPanel({ companies, notify }) {
     try {
       setServers(await api.listMailServers());
       setMails(await api.mailInbox());
+      setEvents(await api.mailNotifications());
+      setSent(await api.mailLog());
     } catch (err) {
       setError(err.message);
     }
@@ -127,6 +131,30 @@ export default function MailServersPanel({ companies, notify }) {
           </div>
         </div>
       ))}
+
+      <div className="border border-slate-200 rounded-xl p-4">
+        <h4 className="font-bold text-xs uppercase text-slate-500 mb-2">Email notifications</h4>
+        <div className="grid sm:grid-cols-2 gap-x-6">
+          {events.map((n) => (
+            <label key={n.key} className="flex items-center justify-between gap-3 py-2 border-b border-slate-100 text-sm text-slate-700">
+              {n.title}
+              <input type="checkbox" checked={n.enabled} onChange={(e) => run(() => api.setMailNotification(n.key, e.target.checked))} />
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {sent.length > 0 && (
+        <div className="border border-slate-200 rounded-xl p-4">
+          <h4 className="font-bold text-xs uppercase text-slate-500 mb-2">Emails sent</h4>
+          {sent.map((m) => (
+            <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b border-slate-100 text-xs">
+              <span><span className="font-semibold text-slate-900">{m.subject}</span> <span className="text-slate-500">to {m.recipient} • {m.created} UTC</span></span>
+              <span className={m.status === 'failed' ? 'font-bold text-red-600' : 'font-bold text-emerald-700'} title={m.error}>{m.status}{m.error ? `: ${m.error}` : ''}</span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {mails.length > 0 && (
         <div className="border border-slate-200 rounded-xl p-4 space-y-2">

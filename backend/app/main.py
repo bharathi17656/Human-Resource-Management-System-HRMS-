@@ -27,6 +27,7 @@ from app.models import payroll_models  # noqa: F401
 from app.routers.payroll_router import router as payroll_router
 from app.routers.mail_router import router as mail_router
 from app.services.mail import fetch_all
+from app.services import notify
 from app.services.statutory import COUNTRY_TEMPLATES, compute_country_payroll, compute_eosb
 from app.services.rbac import (
     ROLE_LABELS,
@@ -398,6 +399,7 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
     }
     log_audit(db, user, "LOGIN", "auth", record_id=str(user["employee_id"]), new_val=user["role"])
     token = make_token(email, credential.password_hash)
+    notify.signed_in(db, email)
     return {"access_token": token, "token_type": "bearer", "user": user}
 
 
@@ -1705,6 +1707,7 @@ def create_attendance_correction(payload: dict, current_user: dict = Depends(get
     }
     items.insert(0, rec)
     set_json_setting(db, "attendance_corrections", items)
+    notify.correction(db, rec, True)
     push_notification(db, ["manager", "hr_admin"], "Attendance Correction", f"{rec['employee_name']} requested attendance correction for {rec['date']}.", "attendance", emp_id)
     log_audit(db, current_user, "CREATE_ATT_CORRECTION", "attendance", record_id=str(rec["id"]), new_val=rec["date"], reason=rec["reason"])
     return rec
@@ -1728,6 +1731,7 @@ def action_attendance_correction(corr_id: int, payload: dict, current_user: dict
     else:
         target["state"] = "approved"
     set_json_setting(db, "attendance_corrections", items)
+    notify.correction(db, target, False)
     push_notification(db, ["employee", "manager", "hr_admin"], "Attendance Correction Updated", f"{target['employee_name']}'s correction ({target['date']}) is {target['state']}.", "attendance", target["employee_id"])
     log_audit(db, current_user, f"ATT_CORRECTION_{target['state'].upper()}", "attendance", record_id=str(corr_id), prev_val=prev, new_val=target["state"])
     return target

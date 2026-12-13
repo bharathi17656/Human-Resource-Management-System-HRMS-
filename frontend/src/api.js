@@ -64,6 +64,9 @@ export const api = {
   testMailServer: (id, to = '') => request(`/mail/servers/${id}/test?to=${encodeURIComponent(to)}`, { method: 'POST' }),
   fetchMail: (id) => request(`/mail/servers/${id}/fetch`, { method: 'POST' }),
   mailInbox: () => request('/mail/inbox'),
+  mailNotifications: () => request('/mail/notifications'),
+  setMailNotification: (key, enabled) => request('/mail/notifications', { method: 'PUT', body: JSON.stringify({ key, enabled }) }),
+  mailLog: () => request('/mail/log'),
   publicJobs: () => request('/public/jobs'),
   changePassword: async (current_password, new_password) => {
     const res = await request('/auth/change-password', { method: 'POST', body: JSON.stringify({ current_password, new_password }) });

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import OrgChart from './OrgChart';
 import {
   LayoutGrid, List, Clock, Search, Building2, Network, CalendarDays,
   Wallet, FileText, ChevronLeft, ChevronRight, Printer, Settings,
@@ -1618,28 +1619,7 @@ export default function EmployeesModule({
       )}
 
       {/* ORG CHART */}
-      {subMenu === 'org' && (
-        <div className="p-6 max-w-6xl mx-auto w-full">
-          <div className="bg-white border border-slate-200 rounded p-6 space-y-4">
-            <h3 className="font-bold text-slate-900">Organization Chart</h3>
-            {allEmployees.filter((e) => !e.manager_id).map((lead) => (
-              <div key={lead.id} className="space-y-3">
-                <div onClick={() => openForm(lead)} className="p-3 border border-indigo-200 bg-indigo-50 rounded cursor-pointer font-bold text-sm">
-                  {lead.name} — {lead.job_title}
-                </div>
-                <div className="pl-6 border-l-2 border-slate-200 grid sm:grid-cols-3 gap-3">
-                  {allEmployees.filter((c) => c.manager_id === lead.id || (lead.id === 1 && c.manager_name === lead.name && c.id !== lead.id)).map((m) => (
-                    <div key={m.id} onClick={() => openForm(m)} className="p-3 border border-slate-200 rounded cursor-pointer hover:border-indigo-400 text-xs">
-                      <div className="font-bold">{m.name}</div>
-                      <div className="text-slate-500">{m.job_title}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {subMenu === 'org' && <OrgChart employees={allEmployees.filter((e) => e.attendance_state !== 'archive')} onOpen={openForm} />}
       </div>
 
       {/* Skill Modal */}

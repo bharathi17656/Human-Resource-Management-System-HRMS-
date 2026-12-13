@@ -8,10 +8,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal, get_db
-from app.models.models import HrEmployee, InboundMail, MailServer, PasswordReset, ResCompany, SysUser, UserCredential
-from app.services import mail
+from app.models.models import EmailLog, HrEmployee, InboundMail, MailServer, PasswordReset, ResCompany, SysUser, UserCredential
+from app.services import mail, notify
 from app.services.auth import MIN_LENGTH, find_account, hash_password, save_password, verify_password
-from app.services.rbac import get_current_user, log_audit
+from app.services.rbac import get_current_user, get_json_setting, log_audit, set_json_setting
 
 router = APIRouter(tags=["Email"])
 
@@ -132,6 +132,34 @@ def fetch_now(server_id: int, current_user: dict = Depends(_admin), db: Session 
 @router.get("/mail/inbox")
 def inbox(current_user: dict = Depends(_admin), db: Session = Depends(get_db)):
     rows = db.query(InboundMail).order_by(InboundMail.id.desc()).limit(100)
+    return [{c.name: getattr(r, c.name) for c in r.__table__.columns} for r in rows]
+
+
+@router.get("/mail/notifications")
+def notification_settings(current_user: dict = Depends(_admin), db: Session = Depends(get_db)):
+    off = get_json_setting(db, notify.OFF_KEY, [])
+    return [{"key": k, "title": v, "enabled": k not in off} for k, v in notify.EVENTS.items()]
+
+
+class NotificationToggle(BaseModel):
+    key: str
+    enabled: bool
+
+
+@router.put("/mail/notifications")
+def set_notification(req: NotificationToggle, current_user: dict = Depends(_admin), db: Session = Depends(get_db)):
+    if req.key not in notify.EVENTS:
+        raise HTTPException(404, "Unknown notification")
+    off = set(get_json_setting(db, notify.OFF_KEY, []))
+    off.discard(req.key) if req.enabled else off.add(req.key)
+    set_json_setting(db, notify.OFF_KEY, sorted(off))
+    log_audit(db, current_user, "EMAIL_NOTIFICATION", "settings", record_id=req.key, new_val="on" if req.enabled else "off")
+    return {"ok": True}
+
+
+@router.get("/mail/log")
+def email_log(current_user: dict = Depends(_admin), db: Session = Depends(get_db)):
+    rows = db.query(EmailLog).order_by(EmailLog.id.desc()).limit(100)
     return [{c.name: getattr(r, c.name) for c in r.__table__.columns} for r in rows]
 
 
