@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { activeCompanyId, saveCompanyId, scopeToCompany } from './utils/companyScope';
 import {
   Users, Clock, CalendarDays, Wallet, Briefcase, Receipt,
   Timer, UserMinus, Building2, Globe, LogOut, CheckCircle2, RefreshCw,
@@ -85,10 +86,15 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [activeApp, setActiveApp] = useState('home');
   const [navHistory, setNavHistory] = useState([]);
-  const [country, setCountry] = useState('ALL');
+  const [company, setCompany] = useState(activeCompanyId);
   const [lang, setLang] = useState('en');
   const [themeMode, setThemeMode] = useState(() => localStorage.getItem('nexus_theme') || 'light'); // system | light | dark
-  const [data, setData] = useState(null);
+  const [allData, setData] = useState(null);
+  const data = useMemo(() => scopeToCompany(allData, company), [allData, company]);
+  const selectCompany = (id) => {
+    saveCompanyId(id);
+    setCompany(Number(id) || 0);
+  };
   const [toast, setToast] = useState('');
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -137,19 +143,18 @@ export default function App() {
     setTimeout(() => setToast(''), 3200);
   }, []);
 
-  const refresh = useCallback(async (scopeOverride) => {
-    const scope = scopeOverride ?? country;
+  const refresh = useCallback(async () => {
     try {
-      const res = await api.bootstrap(scope);
+      const res = await api.bootstrap('ALL');
       setData(res);
     } catch (err) {
       console.error(err);
     }
-  }, [country]);
+  }, []);
 
   useEffect(() => {
-    refresh(country);
-  }, [country, user?.email, refresh]);
+    refresh();
+  }, [user?.email, refresh]);
 
   const navigateTo = useCallback((nextApp, filterPreset = 'all') => {
     if (nextApp === 'employees') {
@@ -177,7 +182,6 @@ export default function App() {
 
   const handleLogin = (loggedUser) => {
     setUser(loggedUser);
-    setCountry(loggedUser.country_scope || 'ALL');
     setActiveApp('home');
     setNavHistory([]);
     setUserMenuOpen(false);
@@ -364,15 +368,14 @@ export default function App() {
             </div>
 
             <select
-              value={country}
-              onChange={(e) => setCountry(e.target.value)}
+              value={company}
+              onChange={(e) => selectCompany(e.target.value)}
               className="bg-slate-50 text-slate-700 border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-medium focus:outline-none focus:border-indigo-500"
             >
-              <option value="ALL">All Countries</option>
-              <option value="IN">India (INR)</option>
-              <option value="OM">Oman (OMR)</option>
-              <option value="SA">Saudi Arabia (SAR)</option>
-              <option value="AE">UAE (AED)</option>
+              <option value={0}>All Companies</option>
+              {(allData?.companies || []).map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
             </select>
 
             <div className="relative" ref={notifRef}>
@@ -552,7 +555,7 @@ export default function App() {
           )}
           {activeApp === 'attendance' && <AttendanceDevicesModule data={data} refresh={refresh} notify={notify} currentUser={user} />}
           {activeApp === 'timeoff' && <TimeOffModule data={data} refresh={refresh} notify={notify} currentUser={user} />}
-          {activeApp === 'payroll' && <PayrollWorkEntriesModule data={data} refresh={refresh} notify={notify} currentUser={user} />}
+          {activeApp === 'payroll' && <PayrollWorkEntriesModule key={company} data={data} refresh={refresh} notify={notify} currentUser={user} />}
           {['recruitment', 'expenses', 'timesheets_fleet', 'separation', 'companies'].includes(activeApp) && (
             <div className="flex-1 min-h-0 overflow-y-auto nx-scroll pb-6">
               <HrOperationsModules activeApp={activeApp} data={data} refresh={refresh} notify={notify} />
@@ -580,13 +583,12 @@ export default function App() {
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 block mb-1">Default Region</label>
-                  <select value={country} onChange={(e) => setCountry(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2">
-                    <option value="ALL">All Countries</option>
-                    <option value="IN">India (INR)</option>
-                    <option value="OM">Oman (OMR)</option>
-                    <option value="SA">Saudi Arabia (SAR)</option>
-                    <option value="AE">UAE (AED)</option>
+                  <label className="text-xs font-semibold text-slate-600 block mb-1">Company</label>
+                  <select value={company} onChange={(e) => selectCompany(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2">
+                    <option value={0}>All Companies</option>
+                    {(allData?.companies || []).map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
                   </select>
                 </div>
               </div>

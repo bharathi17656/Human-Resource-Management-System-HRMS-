@@ -1,3 +1,4 @@
+import { activeCompanyId } from '../utils/companyScope';
 import React, { useState, useEffect } from 'react';
 import {
   Users, Clock, CalendarDays, Wallet, Check, X as XIcon, Shield,
@@ -14,7 +15,10 @@ export default function RoleDashboard({ user, data, refresh, notify, navigateTo,
     reason: '',
   });
   const [showCorrModal, setShowCorrModal] = useState(false);
-  const [inbox, setInbox] = useState([]);
+  const [allInbox, setInbox] = useState([]);
+  // With one company selected, only that company's requests are listed.
+  const companyIds = activeCompanyId() ? new Set((data?.employees || []).map((e) => e.id)) : null;
+  const inbox = companyIds ? allInbox.filter((i) => companyIds.has(i.employee_id)) : allInbox;
   const [inboxTab, setInboxTab] = useState('pending'); // all | leave | attendance | expenses | pending | approved | rejected
 
   useEffect(() => {

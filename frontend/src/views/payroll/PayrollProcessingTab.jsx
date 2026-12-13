@@ -1,3 +1,4 @@
+import { activeCompanyId } from '../../utils/companyScope';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -291,7 +292,7 @@ export default function PayrollProcessingTab({
   const eligiblePreviewCount = useMemo(() => {
     return employees.filter((e) => {
       if (e.active === false) return false;
-      if (Number(e.company_id || 1) !== 1) return false;
+      if (Number(e.company_id || 1) !== (activeCompanyId() || 1)) return false;
       if (runScope.department_filter !== 'ALL' && e.department_name !== runScope.department_filter) return false;
       if (runScope.location_filter !== 'ALL' && (e.branch || '') !== runScope.location_filter) return false;
       if (runScope.category_filter !== 'ALL' && (e.employee_type || '') !== runScope.category_filter) return false;

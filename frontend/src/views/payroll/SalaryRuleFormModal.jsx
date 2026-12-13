@@ -1,3 +1,4 @@
+import { activeCompanyId } from '../../utils/companyScope';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -147,7 +148,7 @@ export default function SalaryRuleFormModal({
     setTestResult(null);
     setVarSearch('');
     caretRef.current = {};
-    const firstEmp = employees.find((e) => Number(e.company_id || 1) === 1 && e.active !== false) || employees[0];
+    const firstEmp = employees.find((e) => Number(e.company_id || 1) === (activeCompanyId() || 1) && e.active !== false) || employees[0];
     setTestEmpId(firstEmp ? String(firstEmp.id) : '');
     setTestPeriodId(periods[0] ? String(periods[0].id) : '');
 

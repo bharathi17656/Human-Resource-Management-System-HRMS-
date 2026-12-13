@@ -1,9 +1,27 @@
+import { activeCompanyId } from './utils/companyScope';
+
 const API_BASE =
   window.location.protocol === 'https:'
     ? '/api/v1'
     : `http://${window.location.hostname}:8001/api/v1`;
 
-async function request(path, options = {}) {
+// Payroll is stored per company on the server: send the selected one.
+function forCompany(path, options) {
+  const id = activeCompanyId();
+  if (!id || !path.startsWith('/payroll')) return [path, options];
+  const [route, query = ''] = path.split('?');
+  const params = new URLSearchParams(query);
+  params.set('company_id', id);
+  let { body } = options;
+  if (body) {
+    const parsed = JSON.parse(body);
+    if (parsed && !Array.isArray(parsed)) body = JSON.stringify({ ...parsed, company_id: id });
+  }
+  return [`${route}?${params}`, body ? { ...options, body } : options];
+}
+
+async function request(rawPath, rawOptions = {}) {
+  const [path, options] = forCompany(rawPath, rawOptions);
   const token = localStorage.getItem('nx_token');
   const res = await fetch(`${API_BASE}${path}`, {
     headers: {
