@@ -1,3 +1,4 @@
+import Brand from './components/Brand';
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { activeCompanyId, saveCompanyId, scopeToCompany } from './utils/companyScope';
 import {
@@ -216,9 +217,7 @@ export default function App() {
         <aside className="w-64 bg-white border-r border-slate-200 shrink-0 hidden md:flex flex-col h-full overflow-hidden">
           <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200 shrink-0">
             <button onClick={() => navigateTo('home')} className="flex items-center gap-1.5 font-extrabold text-lg tracking-tight text-slate-900">
-              <span>NEXUS</span>
-              <span className="text-[#FFCA01]">//</span>
-              <span>HRMS</span>
+              <Brand />
             </button>
             <button onClick={() => setSidebarOpen(false)} className="p-1.5 rounded hover:bg-slate-100 text-slate-500" title="Collapse sidebar">
               <ChevronLeft className="w-4 h-4" />
@@ -329,7 +328,7 @@ export default function App() {
             )}
             <div className="flex items-center gap-2 text-sm">
               <button onClick={() => navigateTo('home')} className="text-slate-400 hover:text-indigo-600 font-medium hidden sm:inline">
-                NexusHRMS
+                Aixobee
               </button>
               <span className="text-slate-300 hidden sm:inline">/</span>
               <span className="font-bold text-slate-900 truncate">{currentTitle}</span>

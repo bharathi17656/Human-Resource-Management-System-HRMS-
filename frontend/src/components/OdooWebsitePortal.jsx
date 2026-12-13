@@ -1,3 +1,4 @@
+import Brand from './Brand';
 import React, { useState } from 'react';
 import {
   Users, Clock, CalendarDays, Wallet, Smartphone, ShieldCheck,
@@ -70,7 +71,7 @@ const ORG_MODULES = [
     icon: Building2,
     title: 'Next entity',
     sub: 'Growth, without re-platforming',
-    detail: 'Onboard new subsidiaries, legal entities, and country payroll rules onto the same unified NexusHRMS backbone in minutes.',
+    detail: 'Onboard new subsidiaries, legal entities, and country payroll rules onto the same unified Aixobee backbone in minutes.',
     dashed: true,
   },
 ];
@@ -179,9 +180,7 @@ export default function OdooWebsitePortal({ jobs = [], onLoginSuccess }) {
           <div className="flex items-center gap-3">
             <div className="flex flex-col leading-none">
               <div className="flex items-center gap-1.5 font-extrabold text-xl tracking-tight text-white">
-                <span>NEXUS</span>
-                <span className="text-[#FFCA01]">//</span>
-                <span>HRMS</span>
+                <Brand dark />
               </div>
               <span className="text-[9px] tracking-[0.22em] text-[#93AECB] uppercase mt-1">
                 PEOPLE • PAYROLL • COMPLIANCE
@@ -306,7 +305,7 @@ export default function OdooWebsitePortal({ jobs = [], onLoginSuccess }) {
             </div>
             <div className="lg:col-span-5">
               <p className="text-base sm:text-[18px] text-[#3B4D5F] leading-relaxed">
-                Select any module below to inspect how NexusHRMS connects workforce operations from hiring to statutory payout.
+                Select any module below to inspect how Aixobee connects workforce operations from hiring to statutory payout.
               </p>
             </div>
           </div>
@@ -387,7 +386,7 @@ export default function OdooWebsitePortal({ jobs = [], onLoginSuccess }) {
             </div>
             <div className="lg:col-span-5">
               <p className="text-base sm:text-[18px] text-[#BFCDDC] leading-relaxed">
-                Statutory rules, attendance sync, and approval controls running end-to-end inside NexusHRMS.
+                Statutory rules, attendance sync, and approval controls running end-to-end inside Aixobee.
               </p>
             </div>
           </div>
@@ -533,7 +532,7 @@ export default function OdooWebsitePortal({ jobs = [], onLoginSuccess }) {
             </div>
             <div className="lg:col-span-5">
               <p className="text-base sm:text-[18px] text-[#3B4D5F]">
-                Apply directly online — candidates enter the NexusHRMS Recruitment Pipeline immediately.
+                Apply directly online — candidates enter the Aixobee Recruitment Pipeline immediately.
               </p>
             </div>
           </div>
@@ -614,7 +613,7 @@ export default function OdooWebsitePortal({ jobs = [], onLoginSuccess }) {
               </div>
               <div>
                 <div className="text-xs text-[#93AECB]">Platform</div>
-                <div className="font-bold text-white mt-1">NexusHRMS Suite</div>
+                <div className="font-bold text-white mt-1">Aixobee Suite</div>
               </div>
             </div>
           </div>
@@ -649,7 +648,7 @@ export default function OdooWebsitePortal({ jobs = [], onLoginSuccess }) {
             <span>Flutter Mobile App REST API v1 Ready</span>
           </div>
           <div className="text-xs text-[#93AECB]">
-            NexusHRMS • Multi-Country Enterprise HR &amp; Payroll
+            Aixobee • Multi-Country Enterprise HR &amp; Payroll
           </div>
         </div>
       </footer>
@@ -658,7 +657,7 @@ export default function OdooWebsitePortal({ jobs = [], onLoginSuccess }) {
       <button
         type="button"
         onClick={() => setShowLogin(true)}
-        title="Sign in to NexusHRMS"
+        title="Sign in to Aixobee"
         className="fixed bottom-5 right-5 z-40 w-12 h-12 rounded-full bg-white text-[#12283D] shadow-xl flex items-center justify-center hover:scale-105 transition cursor-pointer"
       >
         <MessageSquare className="w-5 h-5" />
@@ -671,7 +670,7 @@ export default function OdooWebsitePortal({ jobs = [], onLoginSuccess }) {
             <div className="px-6 py-4 bg-[#12283D] text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-[#FFCA01]" />
-                <span className="font-bold text-base">Sign in to NexusHRMS</span>
+                <span className="font-bold text-base">Sign in to Aixobee</span>
               </div>
               <button onClick={() => setShowLogin(false)} className="text-[#93AECB] hover:text-white cursor-pointer">
                 <X className="w-5 h-5" />
