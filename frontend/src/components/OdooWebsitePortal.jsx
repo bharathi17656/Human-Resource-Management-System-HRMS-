@@ -1,4 +1,5 @@
 import Brand from './Brand';
+import ForgotPassword from './ForgotPassword';
 import React, { useState } from 'react';
 import {
   Users, Clock, CalendarDays, Wallet, Smartphone, ShieldCheck,
@@ -131,6 +132,7 @@ export default function OdooWebsitePortal({ jobs = [], onLoginSuccess }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
+  const [forgot, setForgot] = useState(false);
   const [applyJob, setApplyJob] = useState(null);
   const [applicantName, setApplicantName] = useState('');
   const [applicantEmail, setApplicantEmail] = useState('');
@@ -675,6 +677,7 @@ export default function OdooWebsitePortal({ jobs = [], onLoginSuccess }) {
                 <X className="w-5 h-5" />
               </button>
             </div>
+            {forgot ? <ForgotPassword login={email.includes('@') ? email : ''} onBack={() => setForgot(false)} /> : (
             <form onSubmit={handleLogin} className="p-6 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[#3B4D5F] mb-1">Work email or login ID</label>
@@ -700,7 +703,11 @@ export default function OdooWebsitePortal({ jobs = [], onLoginSuccess }) {
               >
                 Sign In
               </button>
+              <button type="button" onClick={() => setForgot(true)} className="w-full text-xs font-semibold text-[#1B3A57] cursor-pointer">
+                Forgot password?
+              </button>
             </form>
+            )}
           </div>
         </div>
       )}

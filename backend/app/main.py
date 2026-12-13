@@ -1,5 +1,6 @@
 import json
 import re
+import threading
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -24,6 +25,8 @@ from app.services.seed import seed_database
 from app.services.payroll_seed import seed_payroll_engine, seed_odoo_payroll_metadata, migrate_payroll_columns
 from app.models import payroll_models  # noqa: F401
 from app.routers.payroll_router import router as payroll_router
+from app.routers.mail_router import router as mail_router
+from app.services.mail import fetch_all
 from app.services.statutory import COUNTRY_TEMPLATES, compute_country_payroll, compute_eosb
 from app.services.rbac import (
     ROLE_LABELS,
@@ -111,6 +114,12 @@ def _require_manager_break_access(db: Session, current_user: dict, action: str):
     return require_permission(db, current_user, "break_settings", action)
 
 
+def _fetch_mail_every_5_minutes(stop: threading.Event):
+    while not stop.wait(300):
+        with SessionLocal() as db:
+            fetch_all(db)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
@@ -172,7 +181,10 @@ async def lifespan(app: FastAPI):
         _get_break_settings(db)
     finally:
         db.close()
+    stop = threading.Event()
+    threading.Thread(target=_fetch_mail_every_5_minutes, args=(stop,), daemon=True).start()
     yield
+    stop.set()
 
 
 app = FastAPI(
@@ -186,6 +198,8 @@ PUBLIC_REQUESTS = {
     ("GET", "/api/v1/health"),
     ("GET", "/api/v1/public/jobs"),
     ("POST", "/api/v1/auth/login"),
+    ("POST", "/api/v1/auth/forgot-password"),
+    ("POST", "/api/v1/auth/reset-password"),
     ("POST", "/api/v1/recruitment/applicants"),
 }
 
@@ -211,6 +225,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(mail_router, prefix="/api/v1")
 app.include_router(payroll_router, prefix="/api/v1/payroll")
 app.include_router(payroll_router, prefix="/api/payroll")
 

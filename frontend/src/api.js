@@ -55,6 +55,15 @@ export const api = {
     if (res?.access_token) localStorage.setItem('nx_token', res.access_token);
     return res;
   },
+  forgotPassword: (login) => request('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ login }) }),
+  resetPassword: (login, code, new_password) => request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ login, code, new_password }) }),
+  listMailServers: () => request('/mail/servers'),
+  createMailServer: (payload) => request('/mail/servers', { method: 'POST', body: JSON.stringify(payload) }),
+  updateMailServer: (id, payload) => request(`/mail/servers/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteMailServer: (id) => request(`/mail/servers/${id}`, { method: 'DELETE' }),
+  testMailServer: (id, to = '') => request(`/mail/servers/${id}/test?to=${encodeURIComponent(to)}`, { method: 'POST' }),
+  fetchMail: (id) => request(`/mail/servers/${id}/fetch`, { method: 'POST' }),
+  mailInbox: () => request('/mail/inbox'),
   publicJobs: () => request('/public/jobs'),
   changePassword: async (current_password, new_password) => {
     const res = await request('/auth/change-password', { method: 'POST', body: JSON.stringify({ current_password, new_password }) });

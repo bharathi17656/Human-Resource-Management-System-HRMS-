@@ -306,6 +306,44 @@ class UserCredential(Base):
     password_hash = Column(String(200), nullable=False)
 
 
+class MailServer(Base):
+    __tablename__ = "mail_server"
+    id = Column(Integer, primary_key=True)
+    name = Column(String(120), nullable=False)
+    direction = Column(String(10), nullable=False)  # outgoing | incoming
+    protocol = Column(String(10), default="smtp")  # smtp | imap | pop
+    host = Column(String(200), nullable=False)
+    port = Column(Integer, nullable=False)
+    encryption = Column(String(10), default="starttls")
+    username = Column(String(200), default="")
+    password = Column(String(200), default="")  # needed in clear to log in; never returned by the API
+    from_email = Column(String(200), default="")
+    company_id = Column(Integer, nullable=True)  # empty: all companies
+    priority = Column(Integer, default=10)
+    active = Column(Boolean, default=True)
+    create_applicants = Column(Boolean, default=False)
+
+
+class InboundMail(Base):
+    __tablename__ = "inbound_mail"
+    id = Column(Integer, primary_key=True)
+    server_id = Column(Integer, nullable=False)
+    company_id = Column(Integer, nullable=True)
+    message_id = Column(String(250), nullable=False)
+    sender = Column(String(120), default="")
+    subject = Column(String(250), default="")
+    body = Column(Text, default="")
+    received = Column(String(30), default="")
+
+
+class PasswordReset(Base):
+    __tablename__ = "password_reset"
+    email = Column(String(120), primary_key=True)
+    code_hash = Column(String(200), nullable=False)
+    sent_at = Column(Float, nullable=False)
+    tries = Column(Integer, default=0)
+
+
 class SysUser(Base):
     __tablename__ = "sys_user"
     id = Column(Integer, primary_key=True, index=True)

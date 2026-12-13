@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import PasswordDialog from '../components/PasswordDialog';
+import MailServersPanel from './MailServersPanel';
 import { Settings, Users, Shield, Globe, Check, Building2, Plus, Trash2, GitBranch, Activity } from 'lucide-react';
 import { api } from '../api';
 import CompanyBrandingSettingsPanel from './payroll/CompanyBrandingSettingsPanel';
@@ -99,6 +100,7 @@ export default function SettingsModule({ user, data, refresh, notify }) {
           { id: 'rbac', label: 'Role Permissions (4 Roles)', icon: Shield },
           { id: 'workflows', label: 'Approval Workflows', icon: GitBranch },
           { id: 'audit', label: 'System Audit Logs', icon: Activity },
+          ...(user?.role_key === 'system_admin' ? [{ id: 'mail', label: 'Email Servers', icon: Globe }] : []),
         ].map((item) => (
           <button
             key={item.id}
@@ -117,6 +119,8 @@ export default function SettingsModule({ user, data, refresh, notify }) {
 
       {/* Main Content (Independent Scroll) */}
       <div className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto nx-scroll p-6 lg:p-8 space-y-6">
+        {section === 'mail' && <MailServersPanel companies={data?.companies || []} notify={notify} />}
+
         {section === 'attendances' && (
           <div className="space-y-5 max-w-5xl">
             <div className="flex items-center justify-between border-b pb-4">
