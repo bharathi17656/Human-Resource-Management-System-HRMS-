@@ -32,18 +32,35 @@ async function request(rawPath, rawOptions = {}) {
     ...options,
   });
   if (!res.ok) {
+    if (res.status === 401 && token && path !== '/auth/login') {
+      // The session ended (expired, or the password changed): back to the sign-in page.
+      localStorage.removeItem('nx_token');
+      window.location.reload();
+    }
     const text = await res.text();
-    throw new Error(text || `HTTP ${res.status}`);
+    let detail = text;
+    try {
+      detail = JSON.parse(text).detail || text;
+    } catch {
+      // not JSON
+    }
+    throw new Error(typeof detail === 'string' && detail ? detail : text || `HTTP ${res.status}`);
   }
   return res.json();
 }
 
 export const api = {
-  login: async (email, password = 'hrms2026') => {
+  login: async (email, password) => {
     const res = await request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
     if (res?.access_token) localStorage.setItem('nx_token', res.access_token);
     return res;
   },
+  publicJobs: () => request('/public/jobs'),
+  changePassword: async (current_password, new_password) => {
+    const res = await request('/auth/change-password', { method: 'POST', body: JSON.stringify({ current_password, new_password }) });
+    localStorage.setItem('nx_token', res.access_token);
+  },
+  setPassword: (email, password) => request('/auth/set-password', { method: 'POST', body: JSON.stringify({ email, password }) }),
   bootstrap: (country = 'ALL') => request(`/bootstrap?country=${encodeURIComponent(country)}`),
   createCompany: (payload) => request('/companies', { method: 'POST', body: JSON.stringify(payload) }),
   updateCompany: (id, payload) => request(`/companies/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),

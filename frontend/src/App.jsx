@@ -1,11 +1,13 @@
 import Brand from './components/Brand';
+import PasswordDialog from './components/PasswordDialog';
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { activeCompanyId, saveCompanyId, scopeToCompany } from './utils/companyScope';
 import {
   Users, Clock, CalendarDays, Wallet, Briefcase, Receipt,
   Timer, UserMinus, Building2, Globe, LogOut, CheckCircle2, RefreshCw,
   ChevronDown, ChevronRight, ChevronLeft, User, Settings, X, ArrowLeft,
-  Search, Bell, LayoutDashboard, Plus, Monitor, Sun, Moon
+  Search, Bell, LayoutDashboard, Plus, Monitor, Sun, Moon,
+  KeyRound,
 } from 'lucide-react';
 import { api } from './api';
 import { UI_TRANSLATIONS } from './i18n';
@@ -98,6 +100,7 @@ export default function App() {
   };
   const [toast, setToast] = useState('');
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [emailNotifs, setEmailNotifs] = useState(true);
@@ -146,12 +149,13 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     try {
-      const res = await api.bootstrap('ALL');
+      // Signed out, only the published job openings are available.
+      const res = user ? await api.bootstrap('ALL') : await api.publicJobs();
       setData(res);
     } catch (err) {
       console.error(err);
     }
-  }, []);
+  }, [user?.email]);
 
   useEffect(() => {
     refresh();
@@ -212,6 +216,7 @@ export default function App() {
 
   return (
     <div className="h-screen overflow-hidden bg-[#F8FAFC] text-[#0F172A] flex">
+      {passwordOpen && <PasswordDialog onClose={() => setPasswordOpen(false)} onDone={notify} />}
       {/* Left Navigation Sidebar */}
       {sidebarOpen ? (
         <aside className="w-64 bg-white border-r border-slate-200 shrink-0 hidden md:flex flex-col h-full overflow-hidden">
@@ -504,6 +509,15 @@ export default function App() {
                     className="w-full text-left px-5 py-3 text-sm font-bold text-slate-800 hover:bg-slate-50 flex items-center gap-3 transition"
                   >
                     <Settings className="w-4 h-4 text-slate-500" /> {t.settings}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      setPasswordOpen(true);
+                    }}
+                    className="w-full text-left px-5 py-3 text-sm font-bold text-slate-800 hover:bg-slate-50 flex items-center gap-3 transition"
+                  >
+                    <KeyRound className="w-4 h-4 text-slate-500" /> Change password
                   </button>
 
                   <div className="border-t border-slate-100 my-2" />

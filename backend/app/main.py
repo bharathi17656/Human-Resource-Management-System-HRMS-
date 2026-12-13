@@ -1,11 +1,12 @@
 import json
 import re
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Optional
-from fastapi import FastAPI, Depends, HTTPException, Header
+from fastapi import FastAPI, Depends, HTTPException, Header, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -15,8 +16,9 @@ from app.models.models import (
     ResCompany, HrDepartment, HrJob, HrEmployee, BiometricDevice,
     HrAttendance, HrLeaveType, HrLeaveAllocation, HrLeave, PublicHoliday, HrWorkEntry,
     HrPayslip, HrApplicant, HrExpense, HrTimesheet, HrFleetVehicle,
-    HrSeparation, ChatterMessage, SystemSetting, SysUser,
+    HrSeparation, ChatterMessage, SystemSetting, SysUser, UserCredential,
 )
+from app.services.auth import MIN_LENGTH, find_account, make_token, save_password, user_from_header, verify_password
 from app.services.pdf_export import generate_employee_resume_pdf
 from app.services.seed import seed_database
 from app.services.payroll_seed import seed_payroll_engine, seed_odoo_payroll_metadata, migrate_payroll_columns
@@ -180,6 +182,27 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+PUBLIC_REQUESTS = {
+    ("GET", "/api/v1/health"),
+    ("GET", "/api/v1/public/jobs"),
+    ("POST", "/api/v1/auth/login"),
+    ("POST", "/api/v1/recruitment/applicants"),
+}
+
+
+@app.middleware("http")
+async def require_sign_in(request: Request, call_next):
+    """Every API call needs a signed token, apart from the few public ones."""
+    path, method = request.url.path, request.method
+    if not path.startswith("/api/") or method == "OPTIONS" or (method, path) in PUBLIC_REQUESTS:
+        return await call_next(request)
+    with SessionLocal() as db:
+        user = user_from_header(db, request.headers.get("authorization"))
+    if not user:
+        return JSONResponse({"detail": "Please sign in again"}, status_code=401)
+    return await call_next(request)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -204,7 +227,7 @@ def add_chatter(db: Session, model_name: str, res_id: int, author: str, body: st
 # --- Schemas ---
 class LoginRequest(BaseModel):
     email: str
-    password: Optional[str] = "hrms2026"
+    password: str
 
 
 class CompanyCreate(BaseModel):
@@ -332,18 +355,22 @@ def health():
     return {"status": "ok", "service": "enterprise-hrms-api", "version": "1.0.0"}
 
 
+_failed_logins: dict = {}
+LOCK_AFTER, LOCK_SECONDS = 5, 900
+
+
 @app.post("/api/v1/auth/login")
 def login(req: LoginRequest, db: Session = Depends(get_db)):
     email = req.email.lower().strip()
-    base = PERSONA_DIRECTORY.get(email)
-    if not base:
-        sys_u = db.query(SysUser).filter(SysUser.email.ilike(email)).first()
-        if sys_u:
-            rk = "system_admin" if "sys" in sys_u.role.lower() else "hr_admin" if "admin" in sys_u.role.lower() else "manager" if "manager" in sys_u.role.lower() else "employee"
-            emp = db.query(HrEmployee).filter(HrEmployee.work_email.ilike(email)).first()
-            base = {"name": sys_u.name, "role": ROLE_LABELS[rk], "role_key": rk, "country_scope": "ALL", "employee_id": emp.id if emp else 0}
-        else:
-            base = {"name": email.split("@")[0].title(), "role": "Employee", "role_key": "employee", "country_scope": "ALL", "employee_id": 5}
+    recent = [t for t in _failed_logins.get(email, []) if time.time() - t < LOCK_SECONDS]
+    if len(recent) >= LOCK_AFTER:
+        raise HTTPException(429, "Too many wrong passwords. Try again in 15 minutes.")
+    base = find_account(db, email)
+    credential = db.get(UserCredential, email)
+    if not base or not credential or not verify_password(req.password, credential.password_hash):
+        _failed_logins[email] = recent + [time.time()]
+        raise HTTPException(401, "Wrong login or password")
+    _failed_logins.pop(email, None)
     rbac = get_rbac_config(db)
     role_cfg = rbac.get(base["role_key"], DEFAULT_ROLE_PERMISSIONS["employee"])
     user = {
@@ -355,8 +382,56 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
         "scope": role_cfg.get("scope", "own"),
     }
     log_audit(db, user, "LOGIN", "auth", record_id=str(user["employee_id"]), new_val=user["role"])
-    token = f"hrms-token:{user['role_key']}:{user['employee_id']}:{email}"
+    token = make_token(email, credential.password_hash)
     return {"access_token": token, "token_type": "bearer", "user": user}
+
+
+class ChangePassword(BaseModel):
+    current_password: str
+    new_password: str
+
+
+class SetPassword(BaseModel):
+    email: str
+    password: str
+
+
+def _check_length(password: str):
+    if len(password) < MIN_LENGTH:
+        raise HTTPException(400, f"Use at least {MIN_LENGTH} characters")
+
+
+@app.post("/api/v1/auth/change-password")
+def change_password(req: ChangePassword, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    email = current_user["email"]
+    credential = db.get(UserCredential, email)
+    if not verify_password(req.current_password, credential.password_hash):
+        raise HTTPException(400, "Current password is wrong")
+    _check_length(req.new_password)
+    save_password(db, email, req.new_password)
+    log_audit(db, current_user, "CHANGE_PASSWORD", "auth")
+    return {"access_token": make_token(email, db.get(UserCredential, email).password_hash)}
+
+
+@app.post("/api/v1/auth/set-password")
+def set_password(req: SetPassword, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    if current_user["role_key"] not in ("system_admin", "hr_admin"):
+        raise HTTPException(403, "Only an administrator can set passwords")
+    account = find_account(db, req.email)
+    if not account:
+        raise HTTPException(404, "No active account with that login")
+    if account["role_key"] == "system_admin" and current_user["role_key"] != "system_admin":
+        raise HTTPException(403, "Only a system administrator can set this password")
+    _check_length(req.password)
+    save_password(db, req.email, req.password)
+    log_audit(db, current_user, "SET_PASSWORD", "auth", new_val=account["email"])
+    return {"ok": True}
+
+
+@app.get("/api/v1/public/jobs")
+def public_jobs(db: Session = Depends(get_db)):
+    """The careers page: published openings only."""
+    return {"jobs": [to_dict(j) for j in db.query(HrJob).filter(HrJob.is_published == True).all()]}
 
 
 @app.get("/api/v1/bootstrap")
@@ -1483,8 +1558,17 @@ def update_settings(payload: dict, db: Session = Depends(get_db)):
     return json.loads(row.value_json)
 
 
+def _may_manage_users(current_user: dict, payload: dict):
+    """Creating a login or changing its role decides what someone can reach."""
+    if current_user["role_key"] not in ("system_admin", "hr_admin"):
+        raise HTTPException(403, "Only an administrator can manage users")
+    if current_user["role_key"] != "system_admin" and "sys" in str(payload.get("role", "")).lower():
+        raise HTTPException(403, "Only a system administrator can grant that role")
+
+
 @app.post("/api/v1/users")
-def create_user(payload: dict, db: Session = Depends(get_db)):
+def create_user(payload: dict, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    _may_manage_users(current_user, payload)
     u = SysUser(
         name=payload["name"],
         email=payload["email"],
@@ -1500,7 +1584,8 @@ def create_user(payload: dict, db: Session = Depends(get_db)):
 
 
 @app.patch("/api/v1/users/{user_id}")
-def update_user(user_id: int, payload: dict, db: Session = Depends(get_db)):
+def update_user(user_id: int, payload: dict, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    _may_manage_users(current_user, payload)
     u = db.query(SysUser).filter(SysUser.id == user_id).first()
     if not u:
         raise HTTPException(404, "User not found")

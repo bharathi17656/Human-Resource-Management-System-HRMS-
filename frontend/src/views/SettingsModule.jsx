@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import PasswordDialog from '../components/PasswordDialog';
 import { Settings, Users, Shield, Globe, Check, Building2, Plus, Trash2, GitBranch, Activity } from 'lucide-react';
 import { api } from '../api';
 import CompanyBrandingSettingsPanel from './payroll/CompanyBrandingSettingsPanel';
@@ -17,6 +18,7 @@ export default function SettingsModule({ user, data, refresh, notify }) {
   const [cfg, setCfg] = useState(data?.settings || {});
   const [inviteEmail, setInviteEmail] = useState('');
   const [selectedUser, setSelectedUser] = useState(null);
+  const [passwordFor, setPasswordFor] = useState(null);
   const [newRule, setNewRule] = useState({ name: '', model: 'Employee Directory', r: true, w: false, c: false, d: false });
   const [rbacConfig, setRbacConfig] = useState(data?.rbac_config || {});
   const [workflows, setWorkflows] = useState(data?.approval_workflows || {});
@@ -184,6 +186,10 @@ export default function SettingsModule({ user, data, refresh, notify }) {
                   <div>
                     <h3 className="font-bold text-lg text-gray-900">{selectedUser.name}</h3>
                     <p className="text-xs text-gray-500">{selectedUser.email}</p>
+                    <button type="button" onClick={() => setPasswordFor(selectedUser.email)} className="mt-1 text-xs font-semibold text-indigo-600 hover:underline">
+                      Set password
+                    </button>
+                    {passwordFor && <PasswordDialog login={passwordFor} onClose={() => setPasswordFor(null)} onDone={notify} />}
                   </div>
                   <button onClick={() => setSelectedUser(null)} className="o_btn_secondary px-3 py-1.5 text-xs">← Back to Users</button>
                 </div>

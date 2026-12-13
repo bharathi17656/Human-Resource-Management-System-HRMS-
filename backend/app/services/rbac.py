@@ -272,20 +272,14 @@ PERSONA_DIRECTORY = {
 }
 
 
+from app.services.auth import user_from_header
+
+
 def get_current_user(authorization: Optional[str] = Header(None), db: Session = Depends(get_db)) -> dict:
-    if authorization and authorization.startswith("Bearer hrms-token:"):
-        parts = authorization.split("Bearer hrms-token:", 1)[1].split(":", 2)
-        if len(parts) >= 3:
-            role_key, emp_id_str, email = parts[0], parts[1], parts[2]
-            base = PERSONA_DIRECTORY.get(email.lower(), {
-                "name": email.split("@")[0].title(),
-                "role": ROLE_LABELS.get(role_key, "Employee"),
-                "role_key": role_key if role_key in DEFAULT_ROLE_PERMISSIONS else "employee",
-                "country_scope": "ALL",
-                "employee_id": int(emp_id_str) if emp_id_str.lstrip("-").isdigit() else 0,
-            })
-            return {**base, "email": email}
-    return {**PERSONA_DIRECTORY["admin@nexushrms.com"], "email": "admin@nexushrms.com"}
+    user = user_from_header(db, authorization)
+    if not user:
+        raise HTTPException(401, "Please sign in again")
+    return user
 
 
 def upgrade_rbac_for_payroll(db: Session):

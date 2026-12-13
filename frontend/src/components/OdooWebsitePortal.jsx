@@ -7,14 +7,6 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 
-const PERSONAS = [
-  { label: 'employee01 (Employee)', email: 'employee01@nexushrms.com' },
-  { label: 'manager01 (Manager)', email: 'manager01@nexushrms.com' },
-  { label: 'hradmin01 (HR Admin)', email: 'hradmin01@nexushrms.com' },
-  { label: 'admin01 (System Admin)', email: 'admin01@nexushrms.com' },
-  { label: 'Group HR Director (All)', email: 'admin@nexushrms.com' },
-  { label: 'India HR Manager (IN)', email: 'india@nexushrms.com' },
-];
 
 const ORG_MODULES = [
   {
@@ -136,8 +128,9 @@ const WORKFLOWS = [
 
 export default function OdooWebsitePortal({ jobs = [], onLoginSuccess }) {
   const [showLogin, setShowLogin] = useState(false);
-  const [email, setEmail] = useState('admin@nexushrms.com');
-  const [password, setPassword] = useState('hrms2026');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
   const [applyJob, setApplyJob] = useState(null);
   const [applicantName, setApplicantName] = useState('');
   const [applicantEmail, setApplicantEmail] = useState('');
@@ -145,9 +138,15 @@ export default function OdooWebsitePortal({ jobs = [], onLoginSuccess }) {
   const [activeOrg, setActiveOrg] = useState(ORG_MODULES[0]);
   const [activeFlowIdx, setActiveFlowIdx] = useState(0);
 
-  const handleLogin = async (targetEmail) => {
-    const res = await api.login(targetEmail || email, password);
-    onLoginSuccess(res.user);
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setLoginError('');
+    try {
+      const res = await api.login(email, password);
+      onLoginSuccess(res.user);
+    } catch (err) {
+      setLoginError(err.message);
+    }
   };
 
   const handleApply = async (e) => {
@@ -598,7 +597,7 @@ export default function OdooWebsitePortal({ jobs = [], onLoginSuccess }) {
                 onClick={() => setShowLogin(true)}
                 className="inline-flex items-center justify-center gap-2 min-h-[56px] px-7 bg-transparent hover:bg-white/[0.06] border border-white/35 text-white font-bold text-[16px] rounded-[4px] transition cursor-pointer"
               >
-                Sign In with Persona
+                Sign In
               </button>
             </div>
 
@@ -676,9 +675,9 @@ export default function OdooWebsitePortal({ jobs = [], onLoginSuccess }) {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-6 space-y-4">
+            <form onSubmit={handleLogin} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#3B4D5F] mb-1">Work Email</label>
+                <label className="block text-xs font-semibold text-[#3B4D5F] mb-1">Work email or login ID</label>
                 <input
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -694,27 +693,14 @@ export default function OdooWebsitePortal({ jobs = [], onLoginSuccess }) {
                   className="w-full border border-[#D3DDE8] rounded-[4px] px-3.5 py-2 text-sm focus:outline-none focus:border-[#1B3A57]"
                 />
               </div>
+              {loginError && <p className="text-xs font-semibold text-red-600">{loginError}</p>}
               <button
-                onClick={() => handleLogin()}
+                type="submit"
                 className="w-full py-2.5 bg-[#12283D] hover:bg-[#1B3A57] text-white font-bold text-sm rounded-[4px] transition cursor-pointer"
               >
                 Sign In
               </button>
-              <div className="border-t border-[#D3DDE8] pt-4">
-                <p className="text-xs text-[#56697C] font-semibold mb-2">Quick Demo Accounts:</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {PERSONAS.map((p) => (
-                    <button
-                      key={p.email}
-                      onClick={() => handleLogin(p.email)}
-                      className="text-left text-xs px-3 py-2 border border-[#D3DDE8] rounded-[4px] hover:border-[#4D87C6] hover:bg-[#F5F8FB] truncate cursor-pointer"
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
+            </form>
           </div>
         </div>
       )}

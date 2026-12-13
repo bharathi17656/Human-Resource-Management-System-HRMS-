@@ -300,6 +300,12 @@ class SystemSetting(Base):
     value_json = Column(Text, default="{}")
 
 
+class UserCredential(Base):
+    __tablename__ = "user_credential"
+    email = Column(String(120), primary_key=True)
+    password_hash = Column(String(200), nullable=False)
+
+
 class SysUser(Base):
     __tablename__ = "sys_user"
     id = Column(Integer, primary_key=True, index=True)
