@@ -554,13 +554,23 @@ def activate_company(company_id: int, db: Session = Depends(get_db)):
     return to_dict(comp)
 
 
+def _next_employee_code(db: Session, country_code: str):
+    """Counting rows repeats a code after a deletion, so skip the codes already taken."""
+    number = db.query(HrEmployee).count() + 1
+    while db.query(HrEmployee).filter(HrEmployee.employee_code == f"{country_code}-{number:03d}").first():
+        number += 1
+    return number, f"{country_code}-{number:03d}"
+
+
 @app.post("/api/v1/employees")
 def create_employee(req: EmployeeCreate, db: Session = Depends(get_db)):
     comp = db.query(ResCompany).filter(ResCompany.id == req.company_id).first()
     if not comp:
         raise HTTPException(404, "Company not found")
-    count = db.query(HrEmployee).count() + 1
-    code = req.employee_code or f"{comp.country_code}-{count:03d}"
+    count, free_code = _next_employee_code(db, comp.country_code)
+    code = (req.employee_code or "").strip() or free_code
+    if db.query(HrEmployee).filter(HrEmployee.employee_code == code).first():
+        raise HTTPException(400, f"Employee code '{code}' already exists")
     emp = HrEmployee(
         employee_code=code,
         name=req.name,
@@ -1506,9 +1516,9 @@ def duplicate_employee(emp_id: int, db: Session = Depends(get_db)):
     src = db.query(HrEmployee).filter(HrEmployee.id == emp_id).first()
     if not src:
         raise HTTPException(404, "Employee not found")
-    count = db.query(HrEmployee).count() + 1
+    count, free_code = _next_employee_code(db, src.country_code)
     copy = HrEmployee(
-        employee_code=f"{src.country_code}-{count:03d}",
+        employee_code=free_code,
         name=f"{src.name} (Copy)",
         job_title=src.job_title,
         work_email=src.work_email,
