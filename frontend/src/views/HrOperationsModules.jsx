@@ -37,6 +37,8 @@ const EMPTY_COMPANY = {
   config_status: 'draft',
 };
 
+const TIMEZONES = ['Asia/Kolkata', 'Asia/Muscat', 'Asia/Riyadh', 'Asia/Dubai', 'Asia/Qatar', 'Asia/Kuwait', 'Asia/Bahrain', 'Asia/Karachi', 'Asia/Dhaka', 'Asia/Colombo', 'Asia/Kathmandu', 'Asia/Singapore', 'Asia/Hong_Kong', 'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Los_Angeles', 'Australia/Sydney', 'UTC'];
+
 export default function HrOperationsModules({ activeApp, data, refresh, notify }) {
   const [companyView, setCompanyView] = useState('list'); // list | form
   const [companyTab, setCompanyTab] = useState('general'); // general | statutory | social
@@ -635,7 +637,11 @@ export default function HrOperationsModules({ activeApp, data, refresh, notify }
                 <div className="grid grid-cols-3 items-center gap-2">
                   <span className="font-bold text-slate-800">Timezone</span>
                   <div className="col-span-2 border-l border-slate-200 pl-3">
-                    <input value={companyForm.timezone} onChange={(e) => setCompanyForm({ ...companyForm, timezone: e.target.value })} className="w-full border border-slate-300 rounded-xs px-2.5 py-1.5 text-sm" />
+                    <select value={companyForm.timezone} onChange={(e) => setCompanyForm({ ...companyForm, timezone: e.target.value })} className="w-full border border-slate-300 rounded-xs px-2.5 py-1.5 text-sm bg-white">
+                      {[...new Set([companyForm.timezone, ...TIMEZONES].filter(Boolean))].map((z) => (
+                        <option key={z} value={z}>{z}</option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
